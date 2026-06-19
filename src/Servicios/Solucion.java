@@ -16,7 +16,7 @@ public class Solucion {
         this.metrica = metrica;
     }
 
-    // El toString formatea la salida exactamente como lo pide el PDF
+
     @Override
     public String toString() {
         StringBuilder sb = new StringBuilder();

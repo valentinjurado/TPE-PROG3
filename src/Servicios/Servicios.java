@@ -12,9 +12,8 @@ import java.util.List;
 import java.util.TreeMap;
 
 public class Servicios {
+
     //Paquetes
-
-
     private TreeMap<Integer, List<Paquete>> paquetesPorUrgencia;
     private HashMap<String, Paquete> paquetesPorCodigo;
     private List<Paquete> conAlimentos;
@@ -43,7 +42,7 @@ public class Servicios {
         this.paquetesPorUrgencia = new TreeMap<>();
         this.todosLosPaquetes = new ArrayList<>();
 
-        // Cargamos los datos
+
         cargarCamiones(pathCamiones);
         cargarPaquetes(pathPaquetes);
     }
@@ -57,7 +56,7 @@ public class Servicios {
             while ((linea = br.readLine()) != null) {
                 String[] datos = linea.split(";");
 
-                // Parseo de datos según el orden del enunciado
+
                 int id_paquete = Integer.parseInt(datos[0].trim());
                 String codigo_paquete = datos[1].trim();
                 int peso_kg = Integer.parseInt(datos[2].trim());
@@ -67,7 +66,7 @@ public class Servicios {
                 Paquete p = new Paquete(id_paquete, codigo_paquete, peso_kg, contiene_alimentos, nivel_urgencia);
 
                 todosLosPaquetes.add(p);
-                // Para Servicio 1 (O(1))
+                // Servicio 1 (O(1))
                 paquetesPorCodigo.put(codigo_paquete, p);
 
                 // Para Servicio 2
@@ -98,7 +97,7 @@ public class Servicios {
 
                 int id_camion = Integer.parseInt(datos[0].trim());
                 String patente = datos[1].trim();
-                boolean esta_refrigerado = datos[2].trim().equals("1"); // 1 es true
+                boolean esta_refrigerado = datos[2].trim().equals("1");
                 int capacidad_kg = Integer.parseInt(datos[3].trim());
 
                 Camion c = new Camion(id_camion, patente, esta_refrigerado, capacidad_kg);
@@ -139,20 +138,19 @@ public class Servicios {
 
 
     /*
-     * Complejidad temporal: O(K * log U + R)
-     * (K = tamaño del rango iterado, U = niveles de urgencia en el árbol, R = paquetes encontrados)
+     * Complejidad temporal: O(log U + R)
+     * (U = cantidad de niveles de urgencia distintos en el árbol)
+     * (R = cantidad de paquetes encontrados y agregados a la lista final)
      */
     public List<Paquete> servicio3(int urgenciaMinima, int urgenciaMaxima) {
-
         List<Paquete> paquetesEnRango = new ArrayList<>();
 
-        for (int i = urgenciaMinima; i <= urgenciaMaxima; i++) {
 
-            if (paquetesPorUrgencia.containsKey(i)) {
+        var subArbol = paquetesPorUrgencia.subMap(urgenciaMinima, true, urgenciaMaxima, true);
 
-                List<Paquete> paquetesEncontrados = paquetesPorUrgencia.get(i);
-                paquetesEnRango.addAll(paquetesEncontrados);
-            }
+
+        for (List<Paquete> lista : subArbol.values()) {
+            paquetesEnRango.addAll(lista);
         }
 
         return paquetesEnRango;
@@ -160,6 +158,22 @@ public class Servicios {
 
 
 
+
+    /* * Explicación del algoritmo de Backtracking:
+     * Este algoritmo explora todas las combinaciones posibles para asignar paquetes a camiones.
+     * - Poda: Si durante la recursión el peso no asignado actual iguala o supera nuestro
+     * "mejorPesoNoAsignado" histórico, cortamos esa rama inmediatamente (return) para ahorrar tiempo.
+     * - Proceso: Tomamos un paquete y probamos meterlo en cada camión válido. Avanzamos al siguiente
+     * paquete recursivamente y luego deshacemos el paso (lo sacamos del camión) para probar otra combinación.
+     * También probamos la rama donde el paquete NO se asigna a ningún camión.
+     * - Caso Base: Al terminar de evaluar todos los paquetes, si logramos un mejor resultado,
+     * hacemos una copia profunda (nuevaCopiaDeSolucion) para guardar la lista de
+     * los camiones ganadores antes de que la recursividad los vuelva a vaciar.
+     *
+     *
+     * * Complejidad temporal (Peor caso): O(C^P)
+     * (C = cantidad de camiones, P = cantidad de paquetes).
+     */
 
     public Solucion backtracking() {
 
@@ -225,8 +239,24 @@ public class Servicios {
     }
 
 
+    /* * Explicación del algoritmo Greedy:
+     * - Para los paquetes: Los ordenamos inicialmente de mayor a menor peso. Es más eficiente
+     * ubicar primero los paquetes más grandes y pesados cuando los camiones están vacíos,
+     * dejando los livianos para rellenar los huecos al final.
+     * - Para los camiones: Recorremos los camiones y ubicamos el paquete en
+     * el primero que tenga capacidad. Ademas le sumamos: si el paquete NO contiene
+     * alimentos, evitamos meterlo en camiones refrigerados para guardar ese espacio.
+     * Si luego de revisar todos los camiones el paquete no entró, se suma al peso no asignado.
+     *
+     *
+     * * Complejidad temporal: O(P log P + P * C)
+     * Explicación: O(P log P) por el ordenamiento inicial de los paquetes, más O(P * C) porque, en el
+     * peor caso, iteramos los 'C' camiones por cada uno de los 'P' paquetes en la lista.
+     */
+
     public Solucion greedy() {
         this.candidatosConsiderados = 0;
+
 
         for (Camion c : camiones) {
             c.limpiarCamion();
@@ -234,56 +264,34 @@ public class Servicios {
 
         List<Paquete> candidatos = new ArrayList<>(paquetesPorCodigo.values());
 
-        while (!candidatos.isEmpty()) {
-
-            Paquete mejorCandidato = seleccionarMejorCandidato(candidatos);
-
-            if (mejorCandidato == null) {
-                break;
-            }
-
-            for (Camion c : camiones) {
-                if (c.puedeCargar(mejorCandidato)) {
-                    c.agregarPaquete(mejorCandidato);
-                    candidatos.remove(mejorCandidato);
-                    break;
-                }
-            }
-        }
+        candidatos.sort((p1, p2) -> Integer.compare(p2.getPeso_kg(), p1.getPeso_kg()));
 
         int pesoNoAsignado = 0;
-        for (Paquete p : candidatos) {
-            pesoNoAsignado += p.getPeso_kg();
-        }
-
-        return nuevaCopiaDeSolucion(pesoNoAsignado, candidatosConsiderados);
-    }
-
-
-
-    private Paquete seleccionarMejorCandidato(List<Paquete> candidatos) {
-        Paquete mejor = null;
 
         for (Paquete p : candidatos) {
             this.candidatosConsiderados++;
+            boolean fueAsignado = false;
 
-            if (mejor == null || p.getPeso_kg() > mejor.getPeso_kg()) {
+
+            for (Camion c : camiones) {
+
+                 if (!p.isContiene_alimentos() && c.isEsta_refrigerado()) {
+                    continue;
+                }
 
 
-                if (entraEnAlgunCamion(p)) {
-                    mejor = p;
+                if (c.puedeCargar(p)) {
+                    c.agregarPaquete(p);
+                    fueAsignado = true;
+                    break;
                 }
             }
-        }
-        return mejor;
-    }
 
-    private boolean entraEnAlgunCamion(Paquete p) {
-        for (Camion c : camiones) {
-            if (c.puedeCargar(p)) {
-                return true;
+            if (!fueAsignado) {
+                pesoNoAsignado += p.getPeso_kg();
             }
         }
-        return false;
+
+        return nuevaCopiaDeSolucion(pesoNoAsignado, candidatosConsiderados);
     }
 }
